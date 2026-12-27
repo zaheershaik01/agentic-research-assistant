@@ -1,0 +1,15 @@
+fastapi>=0.115,<1.0
+httpx>=0.27,<1.0
+langchain-chroma>=1.2,<2.0
+langgraph>=1.0,<2.0
+langchain-text-splitters>=1.0,<2.0
+onnxruntime>=1.20,<2.0
+pillow>=10.0,<13.0
+pypdfium2>=5.15,<6.0
+python-multipart>=0.0.9,<1.0
+python-dotenv>=1.0,<2.0
+rapidocr>=3.10,<4.0
+# Local ONNX embeddings and reranker (8-bit MiniLM models, no PyTorch).
+fastembed>=0.10,<1.0
+ddgs>=9.0,<10.0
+uvicorn[standard]>=0.30,<1.0

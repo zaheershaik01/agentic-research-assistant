@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import settings
 from app.rate_limit import rate_limit_middleware
+from app.security import security_middleware
 from app.visitor import visitor_middleware
 from app.routes.documents import router as documents_router
 from app.routes.agent import router as agent_router
@@ -57,6 +58,7 @@ app = FastAPI(
 )
 app.middleware("http")(rate_limit_middleware)
 app.middleware("http")(visitor_middleware)
+app.middleware("http")(security_middleware)
 
 app.include_router(qa_router, prefix="/api/v1")
 app.include_router(documents_router, prefix="/api/v1")

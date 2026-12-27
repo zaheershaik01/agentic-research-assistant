@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 from dotenv import load_dotenv
 
+from app import settings
 from app.prompts.qa import ASSISTANT_IDENTITY, DEFAULT_SYSTEM_PROMPT
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -54,10 +55,13 @@ def _providers() -> list[Provider]:
             model = os.getenv(f"{name.upper()}_MODEL", default_model).strip()
             providers.append(Provider(name, base_url, api_key, model))
     if not providers:
-        raise LLMConfigurationError(
-            "No language model is configured. Set GROQ_API_KEY and/or GEMINI_API_KEY in the environment."
-        )
+        logger.error("No language model is configured. Set GROQ_API_KEY and/or GEMINI_API_KEY.")
+        raise LLMConfigurationError("The assistant isn't available right now. Please try again later.")
     return providers
+
+
+def _model_label(model: str) -> str:
+    return "research-assistant" if settings.PUBLIC_DEMO else model
 
 
 def _timeout(timeout_seconds: float | None) -> float:
@@ -86,7 +90,8 @@ async def _with_fallback(payload: dict[str, Any], timeout_seconds: float | None,
         except LLMError as exc:
             logger.warning("Model provider %s failed: %s", provider.name, exc)
             errors.append(f"{provider.name}: {exc}")
-    raise LLMError("All configured model providers failed. " + " | ".join(errors))
+    logger.error("All model providers failed: %s", " | ".join(errors))
+    raise LLMError("The assistant is busy right now. Please try again in a moment.")
 
 
 async def complete_chat(
@@ -100,7 +105,7 @@ async def complete_chat(
         raise LLMError("The model returned an unexpected response.") from exc
     if not isinstance(answer, str) or not answer.strip():
         raise LLMError("The model returned an empty answer.")
-    return answer.strip(), provider.model
+    return answer.strip(), _model_label(provider.model)
 
 
 async def complete_chat_with_tools(
@@ -134,7 +139,7 @@ async def complete_chat_with_tools(
     elif not isinstance(assistant_message["content"], str) or not assistant_message["content"].strip():
         raise LLMError("The model returned neither an answer nor a tool call.")
 
-    return assistant_message, str(data.get("model") or provider.model)
+    return assistant_message, _model_label(str(data.get("model") or provider.model))
 
 
 async def _request_chat_completion(

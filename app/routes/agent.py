@@ -24,7 +24,7 @@ async def run_agent(request: AgentRunRequest) -> AgentRunResponse:
     except LLMConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except LLMError as exc:
-        raise HTTPException(status_code=502, detail=f"Agent model error: {exc}") from exc
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     except Exception as exc:
         logger.exception("Agent workflow failed")
         raise HTTPException(

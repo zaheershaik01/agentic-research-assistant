@@ -212,7 +212,7 @@ async def ask_research_documents(request: RAGQuestion) -> RAGAnswer:
     except LLMConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except LLMError as exc:
-        raise HTTPException(status_code=502, detail=f"Answer provider error: {exc}") from exc
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     return RAGAnswer(
         answer=answer,

@@ -121,7 +121,7 @@ async def compare_research_papers(
     except LLMConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except LLMError as exc:
-        raise HTTPException(status_code=502, detail=f"Comparison model error: {exc}") from exc
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     return ResearchComparisonResponse(
         analysis=analysis,

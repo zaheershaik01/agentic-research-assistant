@@ -13,6 +13,7 @@ from app.schemas.rag import (
     RAGQuestion,
     RAGSearchResponse,
 )
+from app.services.conversation import history_messages, retrieval_query
 from app.services.document_ocr import extract_pdf_pages
 from app.services.llm import LLMConfigurationError, LLMError, complete_chat
 from app.services.local_ocr import OCRProcessingError
@@ -129,7 +130,7 @@ async def _retrieve_for_request(request: RAGQuestion) -> list[RetrievalMatch]:
     try:
         matches = await asyncio.to_thread(
             hybrid_search,
-            request.question,
+            retrieval_query(request.question, request.history),
             request.top_k,
             request.candidate_k,
             request.retrieval_mode,
@@ -199,6 +200,7 @@ async def ask_research_documents(request: RAGQuestion) -> RAGAnswer:
         answer, model = await complete_chat(
             [
                 {"role": "system", "content": RAG_SYSTEM_PROMPT},
+                *history_messages(request.history),
                 {
                     "role": "user",
                     "content": (

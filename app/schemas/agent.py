@@ -2,15 +2,18 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.schemas.conversation import ChatTurn, history_field
+
 
 class AgentRunRequest(BaseModel):
-    goal: str = Field(min_length=8, max_length=4000)
+    goal: str = Field(min_length=2, max_length=4000)
     use_knowledge_base: bool = True
     use_web_search: bool = True
     max_tool_calls: int = Field(default=6, ge=1, le=12)
     top_k: int = Field(default=4, ge=1, le=8)
     retrieval_mode: Literal["hybrid", "vector", "bm25"] = "hybrid"
     rerank: bool = True
+    history: list[ChatTurn] = history_field()
 
     @model_validator(mode="after")
     def require_a_tool(self) -> "AgentRunRequest":

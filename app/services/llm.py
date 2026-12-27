@@ -75,14 +75,35 @@ def _with_identity(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [{"role": "system", "content": ASSISTANT_IDENTITY}, *messages]
 
 
+GEMINI_PLACEHOLDER_SIGNATURE = {"google": {"thought_signature": "skip_thought_signature_validator"}}
+
+
+def _for_provider(provider: Provider, messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if provider.name != "gemini":
+        return messages
+    prepared = []
+    for message in messages:
+        tool_calls = message.get("tool_calls")
+        if message.get("role") == "assistant" and tool_calls:
+            message = {
+                **message,
+                "tool_calls": [
+                    call if call.get("extra_content") else {**call, "extra_content": GEMINI_PLACEHOLDER_SIGNATURE}
+                    for call in tool_calls
+                ],
+            }
+        prepared.append(message)
+    return prepared
+
+
 async def _with_fallback(payload: dict[str, Any], timeout_seconds: float | None, tool_mode: bool = False):
-    payload = {**payload, "messages": _with_identity(payload["messages"])}
+    messages = _with_identity(payload["messages"])
     errors: list[str] = []
     for provider in _providers():
         try:
             data = await _request_chat_completion(
                 provider=provider,
-                payload={**payload, "model": provider.model},
+                payload={**payload, "messages": _for_provider(provider, messages), "model": provider.model},
                 timeout_seconds=_timeout(timeout_seconds),
                 tool_mode=tool_mode,
             )
@@ -182,10 +203,15 @@ async def _request_chat_completion(
     return data
 
 
-async def answer_question(question: str, system_prompt: str | None = None) -> tuple[str, str]:
+async def answer_question(
+    question: str,
+    system_prompt: str | None = None,
+    history: list[dict[str, Any]] | None = None,
+) -> tuple[str, str]:
     return await complete_chat(
         [
             {"role": "system", "content": system_prompt or DEFAULT_SYSTEM_PROMPT},
+            *(history or []),
             {"role": "user", "content": question},
         ]
     )

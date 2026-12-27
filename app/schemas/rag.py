@@ -1,6 +1,8 @@
 from pydantic import BaseModel, Field
 from typing import Literal
 
+from app.schemas.conversation import ChatTurn, history_field
+
 
 class IngestedFile(BaseModel):
     filename: str
@@ -19,6 +21,7 @@ class RAGQuestion(BaseModel):
     candidate_k: int = Field(default=12, ge=1, le=40)
     retrieval_mode: Literal["hybrid", "vector", "bm25"] = "hybrid"
     rerank: bool = True
+    history: list[ChatTurn] = history_field()
 
 
 class Citation(BaseModel):

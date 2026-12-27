@@ -15,6 +15,7 @@ import {
 import { apiRequest, RETRIEVAL_MODES } from "../api.js";
 import { useRequest } from "../hooks.js";
 import Markdown from "../components/LazyMarkdown.jsx";
+import ThreadCard, { useThread } from "../components/Thread.jsx";
 import { Alert, Button, Card, Collapsible, PageHeader, Slider, Toggle, Working } from "../components/ui.jsx";
 
 const EXAMPLE_GOAL =
@@ -115,10 +116,13 @@ export default function AgentPage() {
   const [rerank, setRerank] = useState(true);
   const [result, setResult] = useState(null);
   const { run, cancel, loading, error, setError, elapsed } = useRequest();
+  const thread = useThread();
+  const followUp = thread.turns.length > 0;
 
   const start = async () => {
-    if (goal.trim().length < 8) {
-      setError("Describe the research outcome you want (at least 8 characters).");
+    const asked = goal.trim();
+    if (asked.length < (followUp ? 2 : 8)) {
+      setError(followUp ? "Enter a follow-up first." : "Describe the research outcome you want (at least 8 characters).");
       return;
     }
     if (!useLibrary && !useWeb) {
@@ -130,18 +134,22 @@ export default function AgentPage() {
       apiRequest("/api/v1/agent/run", {
         method: "POST",
         json: {
-          goal,
+          goal: asked,
           use_knowledge_base: useLibrary,
           use_web_search: useWeb,
           max_tool_calls: maxToolCalls,
           top_k: topK,
           retrieval_mode: mode,
           rerank,
+          history: thread.history,
         },
         signal,
       })
     );
-    if (payload) setResult(payload);
+    if (!payload) return;
+    setResult({ ...payload, asked });
+    thread.add(asked, payload.answer ?? "");
+    setGoal("");
   };
 
   const sources = result?.sources ?? [];
@@ -165,10 +173,10 @@ export default function AgentPage() {
             className="input"
             rows={5}
             value={goal}
-            placeholder={EXAMPLE_GOAL}
+            placeholder={followUp ? "Ask a follow-up or refine the research…" : EXAMPLE_GOAL}
             onChange={(e) => setGoal(e.target.value)}
           />
-          {!goal && (
+          {!goal && !followUp && (
             <button type="button" className="link-btn" onClick={() => setGoal(EXAMPLE_GOAL)}>
               <Sparkles size={13} /> Use the example goal
             </button>
@@ -235,6 +243,8 @@ export default function AgentPage() {
           </Alert>
         )}
 
+        <ThreadCard thread={{ ...thread, reset: () => (thread.reset(), setResult(null)) }} hideLatest={Boolean(result)} />
+
         {result && (
           <div className="agent-results reveal">
             <Card title={`Plan · ${result.plan.length} steps`} icon={ListChecks}>
@@ -253,6 +263,7 @@ export default function AgentPage() {
                 <Sparkles size={18} />
                 <h2>Research answer</h2>
               </div>
+              <p className="thread-question">{result.asked}</p>
               <div className="meta-row">
                 <span className="tag">
                   {result.tool_call_count} search{result.tool_call_count === 1 ? "" : "es"}

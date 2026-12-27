@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, FileText, GitCompareArrows, LibraryBig, Sparkles } from "lucide-react";
 import { apiRequest } from "../api.js";
 import { plural, useRequest } from "../hooks.js";
 import Markdown from "../components/LazyMarkdown.jsx";
 import EvidenceList, { RetrievalMeta } from "../components/Evidence.jsx";
 import RetrievalSettings, { defaultRetrieval } from "../components/RetrievalSettings.jsx";
+import ThreadCard, { useThread } from "../components/Thread.jsx";
 import { Alert, Button, Card, EmptyState, PageHeader, Working } from "../components/ui.jsx";
 
 const DEFAULT_QUESTION =
@@ -24,6 +25,7 @@ export default function ComparePage({ library, onAddPapers }) {
   const [settings, setSettings] = useState(defaultRetrieval(3));
   const [comparison, setComparison] = useState(null);
   const { run, cancel, loading, error, setError, elapsed } = useRequest();
+  const thread = useThread();
 
   const toggle = (filename) =>
     setSelected((current) =>
@@ -32,22 +34,33 @@ export default function ComparePage({ library, onAddPapers }) {
 
   const available = new Set(library.papers.map((paper) => paper.filename));
   const activeSelection = selected.filter((name) => available.has(name));
+  const selectionKey = activeSelection.join("|");
+  const resetThread = thread.reset;
+
+  useEffect(() => {
+    resetThread();
+    setComparison(null);
+  }, [selectionKey, resetThread]);
 
   const compare = async () => {
     if (activeSelection.length < 2) {
       setError("Choose at least two papers.");
       return;
     }
+    const asked = question.trim();
     setComparison(null);
     const { top_k, ...rest } = settings;
     const result = await run((signal) =>
       apiRequest("/api/v1/research/compare", {
         method: "POST",
-        json: { papers: activeSelection, question, top_k_per_paper: top_k, ...rest },
+        json: { papers: activeSelection, question: asked, top_k_per_paper: top_k, ...rest, history: thread.history },
         signal,
       })
     );
-    if (result) setComparison(result);
+    if (!result) return;
+    setComparison({ ...result, asked });
+    thread.add(asked, result.analysis ?? "");
+    setQuestion("");
   };
 
   return (
@@ -115,7 +128,13 @@ export default function ComparePage({ library, onAddPapers }) {
                 </button>
               ))}
             </div>
-            <textarea className="input" rows={3} value={question} onChange={(e) => setQuestion(e.target.value)} />
+            <textarea
+              className="input"
+              rows={3}
+              value={question}
+              placeholder={thread.turns.length ? "Ask a follow-up about these papers…" : undefined}
+              onChange={(e) => setQuestion(e.target.value)}
+            />
             <RetrievalSettings value={settings} onChange={setSettings} topKMax={5} topKLabel="Passages per paper" />
             <div className="actions">
               <Button
@@ -137,12 +156,15 @@ export default function ComparePage({ library, onAddPapers }) {
             </Alert>
           )}
 
+          <ThreadCard thread={{ ...thread, reset: () => (thread.reset(), setComparison(null)) }} hideLatest={Boolean(comparison)} />
+
           {comparison && (
             <Card className="result-card reveal">
               <div className="result-title">
                 <GitCompareArrows size={18} />
                 <h2>Comparative analysis</h2>
               </div>
+              <p className="thread-question">{comparison.asked}</p>
               <RetrievalMeta mode={comparison.retrieval_mode} reranked={comparison.reranked} />
               <Markdown scope="compare" passages={comparison.citations}>
                 {comparison.analysis}

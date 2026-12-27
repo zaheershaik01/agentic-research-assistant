@@ -9,6 +9,7 @@ from typing import Any, Literal, TypedDict
 from langgraph.graph import END, StateGraph
 
 from app.schemas.agent import AgentRunRequest
+from app.services.conversation import history_text
 from app.services.llm import complete_chat, complete_chat_with_tools
 from app.tools.research_tools import search_local_papers, search_web
 
@@ -51,7 +52,7 @@ PLAN_PROMPT = """Create a short, user-visible task plan for a research assistant
 Write 3 to 6 numbered action steps. Do not provide hidden chain-of-thought or solve the task yet.
 Use only the selected capabilities listed in the request. End with a synthesis/citation step."""
 
-AGENT_SYSTEM_PROMPT = """You are the Agentic Research Assistant. Follow the visible plan, choose among the enabled read-only tools, inspect the returned evidence, and revise your next search when useful. Stop when the goal is answered or the search budget is exhausted.
+AGENT_SYSTEM_PROMPT = """You are Research Assistant, working as a research agent. Follow the visible plan, choose among the enabled read-only tools, inspect the returned evidence, and revise your next search when useful. Stop when the goal is answered or the search budget is exhausted.
 
 Evidence and citation rules:
 - Search at least one enabled source before answering.
@@ -66,6 +67,7 @@ Evidence and citation rules:
 
 class AgentState(TypedDict, total=False):
     goal: str
+    context: str
     messages: list[dict[str, Any]]
     plan: list[str]
     tool_events: list[dict[str, Any]]
@@ -109,6 +111,13 @@ def _parse_plan(text: str, request: AgentRunRequest) -> list[str]:
     return fallback
 
 
+def _context_block(state: AgentState) -> str:
+    context = state.get("context")
+    if not context:
+        return ""
+    return f"Earlier conversation (use it to understand follow-up requests):\n{context}\n\n"
+
+
 async def _plan_node(state: AgentState) -> dict[str, Any]:
     sources = []
     if state["use_knowledge_base"]:
@@ -120,7 +129,10 @@ async def _plan_node(state: AgentState) -> dict[str, Any]:
             {"role": "system", "content": PLAN_PROMPT},
             {
                 "role": "user",
-                "content": f"Research goal: {state['goal']}\nSelected capabilities: {', '.join(sources)}",
+                "content": (
+                    _context_block(state)
+                    + f"Research goal: {state['goal']}\nSelected capabilities: {', '.join(sources)}"
+                ),
             },
         ]
     )
@@ -144,7 +156,8 @@ async def _agent_node(state: AgentState) -> dict[str, Any]:
             {
                 "role": "user",
                 "content": (
-                    f"Research goal:\n{state['goal']}\n\n"
+                    _context_block(state)
+                    + f"Research goal:\n{state['goal']}\n\n"
                     f"Visible plan:\n{plan_lines}\n\n"
                     f"Tool-call budget: {state['max_tool_calls']}. Retrieval mode: {state['retrieval_mode']}; "
                     f"local reranking: {'on' if state['rerank'] else 'off'}."
@@ -412,6 +425,7 @@ AGENT_GRAPH = _build_graph()
 async def run_research_agent(request: AgentRunRequest) -> dict[str, Any]:
     initial_state: AgentState = {
         "goal": request.goal.strip(),
+        "context": history_text(request.history),
         "messages": [],
         "plan": [],
         "tool_events": [],

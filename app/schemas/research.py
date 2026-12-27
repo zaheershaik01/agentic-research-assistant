@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
 from typing import Literal
 
+from app.schemas.conversation import ChatTurn, history_field
 from app.schemas.rag import Citation
 
 
@@ -30,6 +31,7 @@ class ResearchComparisonRequest(BaseModel):
     candidate_k: int = Field(default=10, ge=1, le=30)
     retrieval_mode: Literal["hybrid", "vector", "bm25"] = "hybrid"
     rerank: bool = True
+    history: list[ChatTurn] = history_field()
 
 
 class ResearchComparisonResponse(BaseModel):

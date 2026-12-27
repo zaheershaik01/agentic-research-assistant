@@ -17,6 +17,7 @@ import Dropzone from "../components/Dropzone.jsx";
 import Markdown from "../components/LazyMarkdown.jsx";
 import EvidenceList, { RetrievalMeta } from "../components/Evidence.jsx";
 import RetrievalSettings, { defaultRetrieval } from "../components/RetrievalSettings.jsx";
+import ThreadCard, { useThread } from "../components/Thread.jsx";
 import { Alert, Button, Card, Collapsible, EmptyState, PageHeader, Segmented, Stat, Working } from "../components/ui.jsx";
 
 const TASKS = [
@@ -152,9 +153,11 @@ function AskLibraryPanel() {
   const [answer, setAnswer] = useState(null);
   const [pending, setPending] = useState("");
   const { run, cancel, loading, error, setError, elapsed } = useRequest();
+  const thread = useThread();
 
   const submit = async (endpoint) => {
-    if (!question.trim()) {
+    const asked = question.trim();
+    if (!asked) {
       setError("Enter a question first.");
       return;
     }
@@ -162,9 +165,26 @@ function AskLibraryPanel() {
     setSearch(null);
     setAnswer(null);
     const result = await run((signal) =>
-      apiRequest(`/api/v1/rag/${endpoint}`, { method: "POST", json: { question, ...settings }, signal })
+      apiRequest(`/api/v1/rag/${endpoint}`, {
+        method: "POST",
+        json: { question: asked, ...settings, history: thread.history },
+        signal,
+      })
     );
-    if (result) (endpoint === "search" ? setSearch : setAnswer)(result);
+    if (!result) return;
+    if (endpoint === "search") {
+      setSearch(result);
+    } else {
+      setAnswer({ ...result, asked });
+      thread.add(asked, result.answer ?? "");
+      setQuestion("");
+    }
+  };
+
+  const resetThread = () => {
+    thread.reset();
+    setAnswer(null);
+    setSearch(null);
   };
 
   return (
@@ -174,7 +194,11 @@ function AskLibraryPanel() {
           className="input"
           rows={4}
           value={question}
-          placeholder="e.g. Which datasets were used to evaluate the proposed method, and what were the headline results?"
+          placeholder={
+            thread.turns.length
+              ? "Ask a follow-up…"
+              : "e.g. Which datasets were used to evaluate the proposed method, and what were the headline results?"
+          }
           onChange={(e) => setQuestion(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit("ask");
@@ -210,6 +234,8 @@ function AskLibraryPanel() {
         </Alert>
       )}
 
+      <ThreadCard thread={{ ...thread, reset: resetThread }} hideLatest={Boolean(answer)} />
+
       {search && (
         <Card className="result-card reveal">
           <RetrievalMeta mode={search.retrieval_mode} reranked={search.reranked} />
@@ -223,6 +249,7 @@ function AskLibraryPanel() {
             <Sparkles size={18} />
             <h2>Answer</h2>
           </div>
+          <p className="thread-question">{answer.asked}</p>
           <RetrievalMeta mode={answer.retrieval_mode} reranked={answer.reranked} />
           <Markdown scope="rag-answer" passages={answer.citations}>
             {answer.answer}

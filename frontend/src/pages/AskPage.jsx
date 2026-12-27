@@ -4,6 +4,7 @@ import { apiRequest } from "../api.js";
 import { formatElapsed, useRequest } from "../hooks.js";
 import Logo from "../components/Logo.jsx";
 import Markdown from "../components/LazyMarkdown.jsx";
+import { toHistory } from "../components/Thread.jsx";
 import { Alert } from "../components/ui.jsx";
 
 const SHORTCUTS = [
@@ -64,10 +65,13 @@ export default function AskPage({ chats, onNavigate }) {
     const question = draft.trim();
     if (!question || loading) return;
     setDraft("");
+    const history = toHistory(chats.activeId ? messages : []);
     const id = chats.activeId ?? chats.start(question);
     setPendingId(id);
     chats.append(id, { role: "user", content: question });
-    const result = await run((signal) => apiRequest("/api/v1/qa", { method: "POST", json: { question }, signal }));
+    const result = await run((signal) =>
+      apiRequest("/api/v1/qa", { method: "POST", json: { question, history }, signal })
+    );
     if (result) chats.append(id, { role: "assistant", content: result.answer ?? "" });
     setPendingId(null);
   };

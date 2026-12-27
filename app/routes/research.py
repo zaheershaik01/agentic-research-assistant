@@ -11,6 +11,7 @@ from app.schemas.research import (
     ResearchLibraryResponse,
     ResearchPaper,
 )
+from app.services.conversation import history_messages, retrieval_query as followup_query
 from app.services.llm import LLMConfigurationError, LLMError, complete_chat
 from app.services.rag_store import list_indexed_sources
 from app.services.retrieval import RerankerUnavailableError, search_chunks_by_source
@@ -49,7 +50,7 @@ async def compare_research_papers(
             )
 
         retrieval_query = (
-            f"{request.question}\n"
+            f"{followup_query(request.question, request.history)}\n"
             "methodology algorithm architecture model dataset experiment metric results "
             "limitations assumptions future work research gap"
         )
@@ -108,6 +109,7 @@ async def compare_research_papers(
         analysis, model = await complete_chat(
             [
                 {"role": "system", "content": RESEARCH_COMPARISON_PROMPT},
+                *history_messages(request.history),
                 {
                     "role": "user",
                     "content": (

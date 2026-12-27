@@ -23,7 +23,9 @@ ENV HOME=/home/user \
 WORKDIR /home/user/app
 
 COPY requirements.txt deploy/constraints.txt ./
-RUN pip install -r requirements.txt -c constraints.txt
+RUN pip install -r requirements.txt -c constraints.txt \
+    && mkdir -p /home/user/app/.cache/models /home/user/app/data \
+    && chown -R user:user /home/user/app
 
 USER user
 COPY --chown=user app ./app

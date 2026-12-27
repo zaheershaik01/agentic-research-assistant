@@ -7,7 +7,7 @@ from typing import Any
 import httpx
 from dotenv import load_dotenv
 
-from app.prompts.qa import DEFAULT_SYSTEM_PROMPT
+from app.prompts.qa import ASSISTANT_IDENTITY, DEFAULT_SYSTEM_PROMPT
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(PROJECT_ROOT / ".env", override=False)
@@ -64,7 +64,15 @@ def _timeout(timeout_seconds: float | None) -> float:
     return timeout_seconds or float(os.getenv("LLM_TIMEOUT_SECONDS", "90"))
 
 
+def _with_identity(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if messages and messages[0].get("role") == "system":
+        first = messages[0]
+        return [{**first, "content": f"{ASSISTANT_IDENTITY}\n\n{first.get('content') or ''}"}, *messages[1:]]
+    return [{"role": "system", "content": ASSISTANT_IDENTITY}, *messages]
+
+
 async def _with_fallback(payload: dict[str, Any], timeout_seconds: float | None, tool_mode: bool = False):
+    payload = {**payload, "messages": _with_identity(payload["messages"])}
     errors: list[str] = []
     for provider in _providers():
         try:

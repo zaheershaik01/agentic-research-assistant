@@ -9,7 +9,6 @@ pypdfium2>=5.15,<6.0
 python-multipart>=0.0.9,<1.0
 python-dotenv>=1.0,<2.0
 rapidocr>=3.10,<4.0
-# Local ONNX embeddings and reranker (8-bit MiniLM models, no PyTorch).
 fastembed>=0.10,<1.0
 ddgs>=9.0,<10.0
 uvicorn[standard]>=0.30,<1.0

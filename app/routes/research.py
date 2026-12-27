@@ -1,5 +1,3 @@
-"""API routes for multi-document comparison, limitations, and research gaps."""
-
 import asyncio
 import logging
 
@@ -23,12 +21,11 @@ logger = logging.getLogger(__name__)
 
 @router.get("/papers", response_model=ResearchLibraryResponse)
 async def get_research_library() -> ResearchLibraryResponse:
-    """List indexed papers so the user can select which ones to compare."""
     try:
         stored_papers = await asyncio.to_thread(list_indexed_sources)
     except Exception as exc:
-        logger.exception("Could not list papers from Chroma")
-        raise HTTPException(status_code=503, detail="Could not read the Chroma research library.") from exc
+        logger.exception("Could not list papers")
+        raise HTTPException(status_code=503, detail="The paper library couldn't be loaded right now.") from exc
     papers = [ResearchPaper(**paper) for paper in stored_papers]
     return ResearchLibraryResponse(papers=papers, total_papers=len(papers))
 
@@ -37,8 +34,6 @@ async def get_research_library() -> ResearchLibraryResponse:
 async def compare_research_papers(
     request: ResearchComparisonRequest,
 ) -> ResearchComparisonResponse:
-    """Retrieve evidence from every selected paper and synthesize a cited comparison."""
-    # Normalize names and reject duplicates before constructing Chroma metadata filters.
     filenames = list(dict.fromkeys(name.strip() for name in request.papers if name.strip()))
     if len(filenames) < 2:
         raise HTTPException(status_code=422, detail="Select at least two different papers.")
@@ -50,7 +45,7 @@ async def compare_research_papers(
         if missing:
             raise HTTPException(
                 status_code=404,
-                detail=f"These papers are not indexed: {', '.join(missing)}. Add them to the knowledge base first.",
+                detail=f"These papers aren't in your library: {', '.join(missing)}.",
             )
 
         retrieval_query = (
@@ -76,7 +71,7 @@ async def compare_research_papers(
         logger.exception("Research comparison retrieval failed")
         raise HTTPException(
             status_code=503,
-            detail="Could not retrieve comparison evidence from Chroma. Check backend logs.",
+            detail="Evidence for this comparison couldn't be gathered. Please try again.",
         ) from exc
 
     empty_sources = [name for name, matches in evidence_by_paper.items() if not matches]

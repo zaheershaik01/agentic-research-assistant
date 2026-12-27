@@ -1,5 +1,3 @@
-# Papers included in the public demo library, one filename per line.
-# Anything indexed locally but not listed here stays private.
 An Attention Free Transformer - 2021.pdf
 Attention Is All You Need - 2017.pdf
 Large Language Model Agent - 2026.pdf

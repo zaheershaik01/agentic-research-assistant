@@ -1,5 +1,3 @@
-"""Text chunking and map-reduce summarization for long PDFs."""
-
 import re
 
 from app.prompts.summarization import (
@@ -9,23 +7,20 @@ from app.prompts.summarization import (
 )
 from app.services.llm import LLMError, complete_chat
 
-# About 3,000 tokens at a rough four characters per token; leaves room for prompts.
 MAX_CHUNK_CHARS = 12_000
-# Repeatedly compress groups so even long PDFs fit into a final synthesis request.
 REDUCE_GROUP_SIZE = 6
 MAX_SUMMARY_CHUNKS = 30
 
 
 class SummarizationError(Exception):
-    """Raised when the model cannot complete a document summary."""
+    pass
 
 
 class DocumentTooLongError(SummarizationError):
-    """Raised when a document would require too many model requests."""
+    pass
 
 
 def split_into_chunks(text: str, max_chars: int = MAX_CHUNK_CHARS) -> list[str]:
-    """Split at paragraph/sentence boundaries, hard-splitting only long passages."""
     segments = re.split(r"\n\s*\n|(?<=[.!?])\s+", text)
     chunks: list[str] = []
     current = ""
@@ -35,7 +30,6 @@ def split_into_chunks(text: str, max_chars: int = MAX_CHUNK_CHARS) -> list[str]:
         if not segment:
             continue
 
-        # Break a single oversized paragraph into smaller pieces near a word boundary.
         while len(segment) > max_chars:
             split_at = segment.rfind(" ", 0, max_chars)
             if split_at < max_chars // 2:
@@ -60,7 +54,6 @@ def split_into_chunks(text: str, max_chars: int = MAX_CHUNK_CHARS) -> list[str]:
 
 
 async def _summarize_notes(notes: list[str]) -> str:
-    """Compress up to a small group of notes into a shorter faithful note."""
     joined_notes = "\n\n---\n\n".join(notes)
     try:
         summary, _ = await complete_chat(
@@ -82,7 +75,6 @@ async def _summarize_notes(notes: list[str]) -> str:
 
 
 async def summarize_document(text: str) -> tuple[str, int]:
-    """Map each text chunk to notes, then reduce notes into one final summary."""
     chunks = split_into_chunks(text)
     if not chunks:
         raise SummarizationError("There is no readable text to summarize.")
@@ -92,7 +84,6 @@ async def summarize_document(text: str) -> tuple[str, int]:
             f"The current limit is {MAX_SUMMARY_CHUNKS} chunks; split the PDF into smaller files."
         )
 
-    # Map pass: summarize each independent text span while preserving its evidence.
     mapped_notes: list[str] = []
     for chunk_number, chunk in enumerate(chunks, start=1):
         try:
@@ -115,7 +106,6 @@ async def summarize_document(text: str) -> tuple[str, int]:
                 f"The model failed on excerpt {chunk_number} of {len(chunks)}: {exc}"
             ) from exc
 
-    # Reduce pass: compress in groups until the notes fit a final synthesis request.
     reduced_notes = mapped_notes
     while len(reduced_notes) > REDUCE_GROUP_SIZE:
         groups = [

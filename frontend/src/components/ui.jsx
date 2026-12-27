@@ -61,7 +61,6 @@ export function Alert({ tone = "info", children, onClose }) {
   );
 }
 
-/** A visible progress state for requests that can take several minutes. */
 export function Working({ label, elapsed, onCancel }) {
   return (
     <div className="working">

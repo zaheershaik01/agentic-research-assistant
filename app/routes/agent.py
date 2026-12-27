@@ -1,5 +1,3 @@
-"""FastAPI endpoint for running the LangGraph research agent."""
-
 import logging
 
 from fastapi import APIRouter, HTTPException
@@ -13,13 +11,12 @@ logger = logging.getLogger(__name__)
 
 @router.post("/run", response_model=AgentRunResponse)
 async def run_agent(request: AgentRunRequest) -> AgentRunResponse:
-    """Plan and work toward a research goal with bounded read-only tools."""
     try:
         from app.services.agent_graph import run_research_agent
     except ModuleNotFoundError as exc:
         raise HTTPException(
             status_code=503,
-            detail="A Stage 6 dependency is missing. Run 'python -m pip install -r requirements.txt' and restart FastAPI.",
+            detail="The research agent is unavailable right now.",
         ) from exc
 
     try:
@@ -32,7 +29,7 @@ async def run_agent(request: AgentRunRequest) -> AgentRunResponse:
         logger.exception("Agent workflow failed")
         raise HTTPException(
             status_code=500,
-            detail="The agent workflow failed. Check the FastAPI terminal for details.",
+            detail="The research agent couldn't complete this request. Please try again.",
         ) from exc
 
     return AgentRunResponse(

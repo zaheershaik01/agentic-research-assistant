@@ -1,5 +1,3 @@
-"""JSON response model for PDF summarization."""
-
 from pydantic import BaseModel
 
 

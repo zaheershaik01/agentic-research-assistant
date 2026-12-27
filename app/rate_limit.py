@@ -1,5 +1,3 @@
-"""A small in-memory, per-visitor rate limiter for a single-instance public demo."""
-
 import threading
 import time
 from collections import defaultdict, deque
@@ -14,7 +12,6 @@ _lock = threading.Lock()
 
 
 def _client_ip(request: Request) -> str:
-    # Hosting platforms sit behind a proxy; the first forwarded address is the visitor.
     forwarded = request.headers.get("x-forwarded-for", "")
     if forwarded:
         return forwarded.split(",")[0].strip()
@@ -22,7 +19,6 @@ def _client_ip(request: Request) -> str:
 
 
 async def rate_limit_middleware(request: Request, call_next):
-    """Limit model-backed POST requests per visitor so one user cannot exhaust free quotas."""
     if not (settings.RATE_LIMIT_ENABLED and request.method == "POST" and request.url.path.startswith("/api/")):
         return await call_next(request)
 
@@ -40,7 +36,6 @@ async def rate_limit_middleware(request: Request, call_next):
                 headers={"Retry-After": str(retry_after)},
             )
         hits.append(now)
-        # Drop idle visitors occasionally so memory stays bounded.
         if len(_hits) > 5000:
             for ip in [ip for ip, queue in _hits.items() if not queue or now - queue[-1] > window]:
                 del _hits[ip]

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** Run one API call at a time with loading state, elapsed seconds, and cancel support. */
 export function useRequest() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -52,7 +51,6 @@ export function useRequest() {
   return { run, cancel, loading, error, setError, elapsed };
 }
 
-/** useState mirrored to localStorage; storage failures fall back to memory only. */
 export function usePersistentState(key, initial) {
   const [value, setValue] = useState(() => {
     try {
@@ -65,9 +63,7 @@ export function usePersistentState(key, initial) {
   useEffect(() => {
     try {
       localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-      // Private windows may block storage; the UI still works.
-    }
+    } catch {}
   }, [key, value]);
   return [value, setValue];
 }
@@ -77,7 +73,6 @@ export const formatElapsed = (seconds) =>
 
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-/** Saved chats for the sidebar's Recents list; `activeId` null means a fresh, unsaved chat. */
 export function useConversations() {
   const [conversations, setConversations] = usePersistentState("ara-conversations", []);
   const [activeId, setActiveId] = useState(null);
@@ -116,3 +111,5 @@ export function useConversations() {
   const active = conversations.find((chat) => chat.id === activeId) ?? null;
   return { conversations, active, activeId, open: setActiveId, start, append, remove };
 }
+
+export const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;

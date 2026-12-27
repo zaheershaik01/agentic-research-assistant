@@ -1,5 +1,3 @@
-"""HTTP endpoint for uploading, OCR processing, and summarizing a PDF."""
-
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from app import settings
@@ -18,12 +16,10 @@ MAX_PDF_BYTES = settings.UPLOAD_MAX_MB * 1024 * 1024
 async def summarize_pdf(
     file: UploadFile = File(...),
 ) -> DocumentSummaryResponse:
-    """Extract PDF text, summarize it in chunks, and return summary metadata."""
     filename = file.filename or "uploaded.pdf"
     if not filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=415, detail="Upload a PDF file with a .pdf extension.")
 
-    # Read one byte past the limit so oversized requests are rejected safely.
     pdf_bytes = await file.read(MAX_PDF_BYTES + 1)
     await file.close()
     if len(pdf_bytes) > MAX_PDF_BYTES:
@@ -32,7 +28,6 @@ async def summarize_pdf(
         raise HTTPException(status_code=415, detail="The uploaded file does not look like a PDF.")
 
     try:
-        # Extract selectable text locally and use RapidOCR locally on scans only.
         extracted_text, page_count = await extract_pdf_text(pdf_bytes)
     except PDFRenderingError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

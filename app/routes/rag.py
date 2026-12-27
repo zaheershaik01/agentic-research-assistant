@@ -1,5 +1,3 @@
-"""HTTP API for PDF ingestion and retrieval-augmented question answering."""
-
 import asyncio
 import logging
 
@@ -35,17 +33,13 @@ MAX_FILES_PER_REQUEST = settings.UPLOAD_MAX_FILES
 
 
 def _safe_filename(upload_name: str | None) -> str:
-    """Strip client paths so the stored source label is only a filename."""
     basename = (upload_name or "uploaded.pdf").replace("\\", "/").rsplit("/", 1)[-1]
-    # Control characters can break logs and make confusing source labels in the prompt.
     return "".join(character for character in basename if character.isprintable()).strip()[:200]
 
 
 @router.post("/ingest", response_model=IngestResponse)
 async def ingest_pdfs(files: list[UploadFile] = File(...)) -> IngestResponse:
-    """OCR uploaded PDFs, split the text, embed the chunks, and persist them in Chroma."""
     if settings.READ_ONLY_LIBRARY:
-        # The public demo serves a curated library that visitors cannot replace.
         raise HTTPException(status_code=403, detail="Adding papers is turned off in this demo.")
     if not files:
         raise HTTPException(status_code=400, detail="Choose at least one PDF.")
@@ -67,7 +61,6 @@ async def ingest_pdfs(files: list[UploadFile] = File(...)) -> IngestResponse:
         raise HTTPException(status_code=400, detail="Refresh the page and try again.") from exc
 
     if settings.PUBLIC_DEMO:
-        # Clear expired visitor uploads first so the shared server's storage stays bounded.
         await asyncio.to_thread(
             delete_expired_uploads, settings.UPLOAD_TTL_HOURS * 3600, settings.UPLOAD_MAX_TOTAL_CHUNKS
         )
@@ -92,7 +85,6 @@ async def ingest_pdfs(files: list[UploadFile] = File(...)) -> IngestResponse:
             await upload.close()
             raise HTTPException(status_code=415, detail=f"{filename} is not a PDF.")
 
-        # Bound each upload in memory and reject files with a misleading extension.
         pdf_bytes = await upload.read(MAX_PDF_BYTES + 1)
         await upload.close()
         if len(pdf_bytes) > MAX_PDF_BYTES:
@@ -121,17 +113,12 @@ async def ingest_pdfs(files: list[UploadFile] = File(...)) -> IngestResponse:
             raise HTTPException(status_code=422, detail=f"No readable text was extracted from {filename}.")
 
         try:
-            # Embedding and local database operations are synchronous; keep them off the API loop.
             await asyncio.to_thread(replace_source_chunks, filename, chunks, owner)
         except Exception as exc:
-            # Avoid leaking local paths, model caches, or backend internals to the client.
             logger.exception("RAG ingestion failed while embedding/saving %s", filename)
             raise HTTPException(
                 status_code=503,
-                detail=(
-                    "Could not create embeddings or save the document to Chroma "
-                    f"({type(exc).__name__}). Check the backend terminal for details."
-                ),
+                detail="This document couldn't be added to the library. Please try again.",
             ) from exc
         results.append(IngestedFile(filename=filename, pages=len(page_texts), chunks=len(chunks)))
 
@@ -139,7 +126,6 @@ async def ingest_pdfs(files: list[UploadFile] = File(...)) -> IngestResponse:
 
 
 async def _retrieve_for_request(request: RAGQuestion) -> list[RetrievalMatch]:
-    """Use the selected retrieval pipeline and translate backend failures into API errors."""
     try:
         matches = await asyncio.to_thread(
             hybrid_search,
@@ -156,18 +142,17 @@ async def _retrieve_for_request(request: RAGQuestion) -> list[RetrievalMatch]:
         logger.exception("RAG retrieval failed")
         raise HTTPException(
             status_code=503,
-            detail=f"Could not search the local knowledge base ({type(exc).__name__}). Check backend logs.",
+            detail="The library couldn't be searched right now. Please try again.",
         ) from exc
     if not matches:
         raise HTTPException(
             status_code=409,
-            detail="No matching passages were found. Ingest PDFs or try another retrieval mode/query.",
+            detail="No matching passages were found. Try different wording or another search method.",
         )
     return matches
 
 
 def _citations_from_matches(matches: list[RetrievalMatch]) -> list[Citation]:
-    """Return the retrieved excerpts and score provenance for UI/API inspection."""
     citations: list[Citation] = []
     for match in matches:
         document = match.document
@@ -189,7 +174,6 @@ def _citations_from_matches(matches: list[RetrievalMatch]) -> list[Citation]:
 
 @router.post("/search", response_model=RAGSearchResponse)
 async def preview_retrieval(request: RAGQuestion) -> RAGSearchResponse:
-    """Preview BM25/vector/hybrid results without calling the language model."""
     matches = await _retrieve_for_request(request)
     return RAGSearchResponse(
         question=request.question,
@@ -201,7 +185,6 @@ async def preview_retrieval(request: RAGQuestion) -> RAGSearchResponse:
 
 @router.post("/ask", response_model=RAGAnswer)
 async def ask_research_documents(request: RAGQuestion) -> RAGAnswer:
-    """Retrieve and rerank relevant chunks, augment the prompt, and cite page sources."""
     matches = await _retrieve_for_request(request)
 
     context_blocks: list[str] = []

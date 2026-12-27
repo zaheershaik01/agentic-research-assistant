@@ -58,7 +58,6 @@ function SourceCard({ source }) {
   );
 }
 
-// Friendly step names; internal tool identifiers and raw tool output never reach the UI.
 const STEP_LABELS = {
   search_local_papers: { label: "Searched your papers", icon: BookOpen },
   web_search: { label: "Searched the web", icon: Globe },

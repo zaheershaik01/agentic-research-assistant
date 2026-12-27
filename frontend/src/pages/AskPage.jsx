@@ -25,9 +25,7 @@ function CopyButton({ text }) {
           await navigator.clipboard.writeText(text);
           setCopied(true);
           setTimeout(() => setCopied(false), 1500);
-        } catch {
-          // Clipboard may be blocked outside secure contexts.
-        }
+        } catch {}
       }}
     >
       {copied ? <Check size={14} /> : <Copy size={14} />}
@@ -43,7 +41,6 @@ export default function AskPage({ chats, onNavigate }) {
   const textarea = useRef(null);
 
   const messages = chats.active?.messages ?? [];
-  // Only show the typing indicator in the chat that is actually waiting for a reply.
   const waiting = loading && pendingId !== null && pendingId === chats.activeId;
   const empty = messages.length === 0 && !waiting;
 
@@ -52,7 +49,6 @@ export default function AskPage({ chats, onNavigate }) {
   }, [messages.length, waiting, empty]);
 
   useEffect(() => {
-    // Grow the composer with its content, up to a comfortable limit.
     const element = textarea.current;
     if (!element) return;
     element.style.height = "auto";
@@ -60,7 +56,6 @@ export default function AskPage({ chats, onNavigate }) {
   }, [draft]);
 
   useEffect(() => {
-    // A new or reopened chat starts with no stale error; skip autofocus on touch so no keyboard pops up.
     setError("");
     if (window.matchMedia?.("(pointer: fine)").matches) textarea.current?.focus({ preventScroll: true });
   }, [chats.activeId, setError]);

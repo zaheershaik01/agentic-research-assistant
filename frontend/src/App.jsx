@@ -51,28 +51,24 @@ function useTheme() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || (prefersDark() ? "dark" : "light"));
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    // Tint the mobile browser bar to match the chosen theme, not just the system one.
     document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
       meta.content = theme === "dark" ? "#0a0b14" : "#f6f6fb";
       meta.removeAttribute("media");
     });
     try {
-      localStorage.setItem("fieldnote-theme", theme);
-    } catch {
-      // Theme still applies for this visit.
-    }
+      localStorage.setItem("ara-theme", theme);
+    } catch {}
   }, [theme]);
   return [theme, () => setTheme(theme === "dark" ? "light" : "dark")];
 }
 
 export default function App() {
-  const [page, setPage] = usePersistentState("fieldnote-page", "ask");
+  const [page, setPage] = usePersistentState("ara-page", "ask");
   const [documentTask, setDocumentTask] = useState("summarize");
   const [theme, toggleTheme] = useTheme();
   const health = useBackendHealth();
   const chats = useConversations();
 
-  // The paper library is shared by Documents (after indexing) and Compare.
   const [papers, setPapers] = useState([]);
   const [papersError, setPapersError] = useState("");
   const [papersLoading, setPapersLoading] = useState(false);
@@ -93,7 +89,6 @@ export default function App() {
     if (health === "online") refreshPapers();
   }, [health, refreshPapers]);
 
-  // Deployment features (for example a read-only public library) come from the backend.
   const [config, setConfig] = useState({});
   useEffect(() => {
     if (health !== "online") return;
@@ -111,7 +106,6 @@ export default function App() {
     setPage("ask");
   };
 
-  // Home-screen shortcuts jump straight into a feature, including a specific Documents task.
   const go = (target) => {
     const [nextPage, task] = target.split(":");
     if (task) setDocumentTask(task);
@@ -193,7 +187,6 @@ export default function App() {
             </div>
           </div>
           <div className="footer-actions">
-            {/* Compact bars have no room for the sidebar's New chat button. */}
             <button className="theme-btn compact-only" onClick={newChat} aria-label="New chat" title="New chat">
               <SquarePen size={17} />
             </button>
@@ -211,7 +204,6 @@ export default function App() {
             Can’t reach the research service. Reconnecting…
           </div>
         )}
-        {/* Pages stay mounted so results and in-flight requests survive navigation. */}
         <div hidden={page !== "ask"}>
           <AskPage chats={chats} onNavigate={go} />
         </div>

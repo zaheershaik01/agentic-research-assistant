@@ -1,5 +1,3 @@
-"""LangGraph workflow for planning, tool use, and evidence-backed final answers."""
-
 from __future__ import annotations
 
 import asyncio
@@ -16,8 +14,6 @@ from app.tools.research_tools import search_local_papers, search_web
 
 logger = logging.getLogger(__name__)
 
-# The agent can call only these named, read-only functions. The provider receives
-# the subset enabled in AgentRunRequest, and dispatch checks the same allowlist.
 LOCAL_SEARCH_TOOL = {
     "type": "function",
     "function": {
@@ -69,8 +65,6 @@ Evidence and citation rules:
 
 
 class AgentState(TypedDict, total=False):
-    """State carried between graph nodes for one run; it is not persisted."""
-
     goal: str
     messages: list[dict[str, Any]]
     plan: list[str]
@@ -89,7 +83,6 @@ class AgentState(TypedDict, total=False):
 
 
 def _enabled_tools(state: AgentState) -> list[dict[str, Any]]:
-    """Build provider tool definitions from the user's per-run source switches."""
     tools: list[dict[str, Any]] = []
     if state["use_knowledge_base"]:
         tools.append(LOCAL_SEARCH_TOOL)
@@ -99,7 +92,6 @@ def _enabled_tools(state: AgentState) -> list[dict[str, Any]]:
 
 
 def _parse_plan(text: str, request: AgentRunRequest) -> list[str]:
-    """Turn the planner's numbered response into short displayable plan rows."""
     steps = []
     for line in text.splitlines():
         cleaned = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", line).strip()
@@ -108,7 +100,6 @@ def _parse_plan(text: str, request: AgentRunRequest) -> list[str]:
     if steps:
         return steps[:6]
 
-    # Keep a useful plan visible even if a provider ignores the requested format.
     fallback = []
     if request.use_knowledge_base:
         fallback.append("Search indexed PDFs for relevant passages and page citations.")
@@ -119,7 +110,6 @@ def _parse_plan(text: str, request: AgentRunRequest) -> list[str]:
 
 
 async def _plan_node(state: AgentState) -> dict[str, Any]:
-    """Ask the configured model for a concise plan before using any tools."""
     sources = []
     if state["use_knowledge_base"]:
         sources.append("local indexed papers (hybrid/vector/BM25 retrieval)")
@@ -140,14 +130,13 @@ async def _plan_node(state: AgentState) -> dict[str, Any]:
         use_web_search=state["use_web_search"],
         max_tool_calls=state["max_tool_calls"],
         top_k=state["top_k"],
-        retrieval_mode=state["retrieval_mode"],  # type: ignore[arg-type]
+        retrieval_mode=state["retrieval_mode"],
         rerank=state["rerank"],
     )
     return {"plan": _parse_plan(plan_text, request), "model": model}
 
 
 async def _agent_node(state: AgentState) -> dict[str, Any]:
-    """Let the model decide whether to answer or request one of the available tools."""
     plan_lines = "\n".join(f"{index}. {step}" for index, step in enumerate(state["plan"], start=1))
     if not state.get("messages"):
         messages = [
@@ -179,7 +168,6 @@ async def _agent_node(state: AgentState) -> dict[str, Any]:
 
 
 def _decode_arguments(raw_arguments: Any) -> dict[str, Any]:
-    """Validate provider-supplied JSON before dispatching a function call."""
     if isinstance(raw_arguments, str):
         parsed = json.loads(raw_arguments)
     else:
@@ -190,7 +178,6 @@ def _decode_arguments(raw_arguments: Any) -> dict[str, Any]:
 
 
 async def _execute_tool(name: str, arguments: dict[str, Any], state: AgentState) -> str:
-    """Run one allowlisted function with bounded inputs and return compact JSON."""
     query = str(arguments.get("query", "")).strip()[:1000]
     if not query:
         raise ValueError("A non-empty query is required.")
@@ -227,13 +214,11 @@ async def _execute_tool(name: str, arguments: dict[str, Any], state: AgentState)
     return json.dumps(payload, ensure_ascii=False)
 
 
-
 def _attach_source_ids(
     payload: dict[str, Any],
     tool_name: str,
     existing_sources: list[dict[str, Any]],
 ) -> tuple[str, list[dict[str, Any]]]:
-    """Give each returned evidence item a citation ID for this run."""
     added_sources: list[dict[str, Any]] = []
     results = payload.get("results", [])
     if not isinstance(results, list):
@@ -272,7 +257,6 @@ def _attach_source_ids(
 
 
 async def _tools_node(state: AgentState) -> dict[str, Any]:
-    """Execute approved functions and register their returned sources."""
     assistant_message = state["messages"][-1]
     tool_calls = assistant_message.get("tool_calls") or []
     messages = list(state["messages"])
@@ -293,7 +277,6 @@ async def _tools_node(state: AgentState) -> dict[str, Any]:
             output = "This call was not executed because the configured search limit was reached."
             status = "limit"
         else:
-            # Count attempted calls too, so malformed arguments cannot bypass the budget.
             count += 1
             try:
                 arguments = _decode_arguments(function.get("arguments", "{}"))
@@ -305,7 +288,6 @@ async def _tools_node(state: AgentState) -> dict[str, Any]:
                 try:
                     output = await _execute_tool(name, arguments, state)
                     status = "ok"
-                    # IDs are added to the same result sent to the model and shown in the UI.
                     try:
                         payload = json.loads(output)
                     except (TypeError, ValueError):
@@ -315,7 +297,6 @@ async def _tools_node(state: AgentState) -> dict[str, Any]:
                         sources.extend(newly_added)
                         source_ids = [source["id"] for source in newly_added]
                 except Exception as exc:
-                    # Keep full diagnostics in the backend log; return a short safe message.
                     logger.exception("Agent tool %s failed", name)
                     output = (
                         str(exc)
@@ -324,7 +305,6 @@ async def _tools_node(state: AgentState) -> dict[str, Any]:
                     )
                     status = "error"
 
-        # Tool responses must match the call IDs in the provider's assistant message.
         messages.append(
             {"role": "tool", "tool_call_id": call_id, "name": name, "content": output}
         )
@@ -347,9 +327,6 @@ async def _tools_node(state: AgentState) -> dict[str, Any]:
 
 
 async def _force_initial_search_node(state: AgentState) -> dict[str, Any]:
-    """Ensure a source is checked if the model tries to answer before searching."""
-    # This is a normal, visible function call and still consumes the user's call budget.
-    # Prefer the uploaded library when enabled; the model may search the web afterward.
     if state["use_knowledge_base"]:
         name = "search_local_papers"
         arguments = {"query": (state.get("plan") or [state["goal"]])[0][:900], "top_k": state["top_k"]}
@@ -357,7 +334,6 @@ async def _force_initial_search_node(state: AgentState) -> dict[str, Any]:
         name = "web_search"
         arguments = {"query": (state.get("plan") or [state["goal"]])[0][:900], "max_results": 4}
 
-    # Discard any premature answer and continue with the original goal plus a search request.
     prior_messages = list(state.get("messages", []))[:-1]
     call = {
         "id": "required_initial_search",
@@ -373,7 +349,6 @@ async def _force_initial_search_node(state: AgentState) -> dict[str, Any]:
 
 
 async def _finalize_node(state: AgentState) -> dict[str, Any]:
-    """Ask for a best-effort final answer when the agent reaches its tool budget."""
     messages = [
         *state.get("messages", []),
         {
@@ -389,14 +364,12 @@ async def _finalize_node(state: AgentState) -> dict[str, Any]:
 
 
 def _after_agent(state: AgentState) -> Literal["tools", "force_tool", "finalize", "done"]:
-    """Route tool requests back through execution, or stop on a normal answer."""
     latest = state.get("messages", [{}])[-1]
     if latest.get("tool_calls"):
         if state.get("tool_call_count", 0) >= state["max_tool_calls"]:
             return "finalize"
         return "tools"
     if state.get("tool_call_count", 0) == 0:
-        # A goal-oriented run must inspect at least one source before claiming completion.
         return "force_tool"
     if state.get("answer", "").strip():
         return "done"
@@ -404,14 +377,12 @@ def _after_agent(state: AgentState) -> Literal["tools", "force_tool", "finalize"
 
 
 def _after_tools(state: AgentState) -> Literal["agent", "finalize"]:
-    """Stop and synthesize once the bounded tool budget has been consumed."""
     if state.get("tool_call_count", 0) >= state["max_tool_calls"]:
         return "finalize"
     return "agent"
 
 
 def _build_graph():
-    """Assemble the explicit LangGraph plan → decide → tools → repeat workflow."""
     graph = StateGraph(AgentState)
     graph.add_node("plan", _plan_node)
     graph.add_node("agent", _agent_node)
@@ -435,12 +406,10 @@ def _build_graph():
     return graph.compile()
 
 
-# Compile once when the backend imports; each run still receives fresh in-memory state.
 AGENT_GRAPH = _build_graph()
 
 
 async def run_research_agent(request: AgentRunRequest) -> dict[str, Any]:
-    """Run one goal-directed research workflow and return its inspectable trace."""
     initial_state: AgentState = {
         "goal": request.goal.strip(),
         "messages": [],
@@ -458,7 +427,6 @@ async def run_research_agent(request: AgentRunRequest) -> dict[str, Any]:
         "model": "",
         "stop_reason": "completed",
     }
-    # LangGraph counts each node visit; reserve two visits per tool call plus setup/final nodes.
     result = await AGENT_GRAPH.ainvoke(
         initial_state,
         config={"recursion_limit": max(25, request.max_tool_calls * 2 + 5)},
@@ -466,7 +434,6 @@ async def run_research_agent(request: AgentRunRequest) -> dict[str, Any]:
     if not result.get("answer", "").strip():
         raise RuntimeError("The agent completed without producing a final answer.")
 
-    # Check citation IDs against the source register built from actual tool responses.
     answer = result["answer"]
     valid_ids = {source["id"] for source in result.get("sources", [])}
     cited_ids = set(re.findall(r"\[(S\d+)\]", answer))

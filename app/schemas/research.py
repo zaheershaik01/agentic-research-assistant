@@ -1,5 +1,3 @@
-"""Request and response models for multi-paper research analysis."""
-
 from pydantic import BaseModel, Field
 from typing import Literal
 
@@ -10,7 +8,7 @@ class ResearchPaper(BaseModel):
     filename: str
     pages: int
     chunks: int
-    mine: bool = False  # uploaded by the current visitor (public demo)
+    mine: bool = False
 
 
 class ResearchLibraryResponse(BaseModel):

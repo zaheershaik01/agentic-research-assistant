@@ -1,5 +1,3 @@
-"""Read-only local-paper and web-search functions used by the LangGraph agent."""
-
 from __future__ import annotations
 
 import logging
@@ -18,13 +16,11 @@ def search_local_papers(
     retrieval_mode: str,
     rerank: bool,
 ) -> list[dict[str, Any]]:
-    """Search Chroma/BM25 using the existing Stage 5 retrieval pipeline."""
-    # A bounded candidate pool prevents the local cross-encoder from scoring too much text.
     matches = hybrid_search(
         question=query,
         top_k=top_k,
         candidate_k=min(40, max(top_k * 3, top_k)),
-        retrieval_mode=retrieval_mode,  # type: ignore[arg-type]
+        retrieval_mode=retrieval_mode,
         rerank=rerank,
     )
     return [
@@ -38,16 +34,13 @@ def search_local_papers(
 
 
 def search_web(query: str, *, max_results: int) -> list[dict[str, str]]:
-    """Search the public web with DDGS and discard non-HTTP(S) result URLs."""
     try:
         from ddgs import DDGS
 
-        # DDGS is independent of NAUIP and uses the backend machine's network access.
         results = DDGS(timeout=15).text(query, max_results=max_results)
     except Exception as exc:
-        # Keep network/provider details in the backend logs, not in a tool prompt.
         logger.exception("Web search failed")
-        raise RuntimeError("Web search is unavailable; check backend network access and DDGS configuration.") from exc
+        raise RuntimeError("Web search is unavailable right now.") from exc
 
     safe_results: list[dict[str, str]] = []
     for result in results or []:

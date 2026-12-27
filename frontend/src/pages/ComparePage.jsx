@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, FileText, GitCompareArrows, LibraryBig, Sparkles } from "lucide-react";
 import { apiRequest } from "../api.js";
-import { useRequest } from "../hooks.js";
+import { plural, useRequest } from "../hooks.js";
 import Markdown from "../components/LazyMarkdown.jsx";
 import EvidenceList, { RetrievalMeta } from "../components/Evidence.jsx";
 import RetrievalSettings, { defaultRetrieval } from "../components/RetrievalSettings.jsx";
@@ -30,7 +30,6 @@ export default function ComparePage({ library, onAddPapers }) {
       current.includes(filename) ? current.filter((name) => name !== filename) : current.length >= 10 ? current : [...current, filename]
     );
 
-  // Ignore selections for papers that disappeared after a library refresh.
   const available = new Set(library.papers.map((paper) => paper.filename));
   const activeSelection = selected.filter((name) => available.has(name));
 
@@ -94,7 +93,7 @@ export default function ComparePage({ library, onAddPapers }) {
                     <span className="paper-text">
                       <strong title={paper.filename}>{paper.filename}</strong>
                       <small>
-                        {paper.pages} pages · {paper.chunks} passages
+                        {plural(paper.pages, "page")} · {plural(paper.chunks, "passage")}
                       </small>
                     </span>
                   </button>

@@ -1,18 +1,16 @@
 import { FileText, Layers } from "lucide-react";
 import { modeLabel } from "../api.js";
 
-/** Open, scroll to, and briefly highlight an evidence card by DOM id. */
 export function focusEvidence(id) {
   const element = document.getElementById(id);
   if (!element) return;
   if (element.tagName === "DETAILS") element.open = true;
   element.scrollIntoView({ behavior: "smooth", block: "center" });
   element.classList.remove("flash");
-  void element.offsetWidth; // restart the highlight animation
+  void element.offsetWidth;
   element.classList.add("flash");
 }
 
-// Only the user's own search settings are shown; models and raw ranking scores stay internal.
 export function RetrievalMeta({ mode, reranked, children }) {
   return (
     <div className="meta-row">
@@ -25,7 +23,6 @@ export function RetrievalMeta({ mode, reranked, children }) {
   );
 }
 
-/** Source passages, kept available for verification without crowding the answer. */
 export default function EvidenceList({ passages, scope, title = "Evidence" }) {
   return (
     <div className="evidence">

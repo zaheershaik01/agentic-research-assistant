@@ -1,5 +1,3 @@
-"""BM25, vector, hybrid fusion, and local cross-encoder reranking."""
-
 from __future__ import annotations
 
 import math
@@ -16,19 +14,17 @@ from app.services.rag_store import get_metadata_store, get_vector_store, owner_o
 from app.visitor import visible_owners
 
 RetrievalMode = Literal["hybrid", "vector", "bm25"]
-RRF_CONSTANT = 60  # Reciprocal Rank Fusion constant used to combine independent ranks.
+RRF_CONSTANT = 60
 BM25_K1 = 1.5
 BM25_B = 0.75
 
 
 class RerankerUnavailableError(RuntimeError):
-    """Raised when the configured local cross-encoder cannot load or score results."""
+    pass
 
 
 @dataclass
 class RetrievalMatch:
-    """One chunk plus the scores/ranks produced by each retrieval stage."""
-
     document: Document
     distance: float | None = None
     bm25_score: float | None = None
@@ -40,8 +36,6 @@ class RetrievalMatch:
 
 @dataclass
 class _BM25Index:
-    """Compact in-memory lexical index, rebuilt after ingestion and cached per process."""
-
     documents: list[Document]
     term_frequencies: list[Counter[str]]
     document_lengths: list[int]
@@ -51,12 +45,10 @@ class _BM25Index:
 
 
 def _tokenize(text: str) -> list[str]:
-    """Normalize words consistently for PDF chunks and user search queries."""
     return re.findall(r"[\w]+", text.casefold(), flags=re.UNICODE)
 
 
 def _chunk_key(document: Document) -> tuple[str, int, int, str]:
-    """Make the same Chroma chunk deduplicate across BM25 and vector results."""
     return (
         str(document.metadata.get("source", "")),
         int(document.metadata.get("page", 1)),
@@ -67,7 +59,6 @@ def _chunk_key(document: Document) -> tuple[str, int, int, str]:
 
 @lru_cache(maxsize=1)
 def _get_bm25_index() -> _BM25Index:
-    """Load stored text once and precompute term frequencies and postings."""
     stored = get_metadata_store().get(include=["documents", "metadatas"])
     raw_texts = stored.get("documents") or []
     raw_metadata = stored.get("metadatas") or []
@@ -91,14 +82,12 @@ def _get_bm25_index() -> _BM25Index:
         term_frequencies.append(frequencies)
         document_lengths.append(len(tokens))
 
-        # The inverted postings list means a query only scores chunks containing its terms.
         for term in frequencies:
             document_frequency[term] += 1
             postings.setdefault(term, []).append(document_id)
 
     corpus_size = len(documents)
     average_length = sum(document_lengths) / corpus_size if corpus_size else 1.0
-    # BM25's smoothed IDF keeps rare terms useful without dividing by zero.
     inverse_document_frequency = {
         term: math.log(1 + (corpus_size - frequency + 0.5) / (frequency + 0.5))
         for term, frequency in document_frequency.items()
@@ -114,23 +103,19 @@ def _get_bm25_index() -> _BM25Index:
 
 
 def invalidate_retrieval_caches() -> None:
-    """Make newly ingested or replaced PDF chunks visible to lexical retrieval."""
     _get_bm25_index.cache_clear()
 
 
 def _get_cross_encoder():
-    """Load the local quantized reranker once; it never calls a model API."""
     try:
         return get_cross_encoder()
     except Exception as exc:
         raise RerankerUnavailableError(
-            "Could not load the local reranker model. Check the network for its first download, "
-            "or turn reranking off."
+            "The reranker model couldn't be loaded."
         ) from exc
 
 
 def _metadata_filter(source: str | None, owners: list[str] | None) -> dict | None:
-    """Build the Chroma filter for an optional paper and the owners visible to this request."""
     conditions = []
     if source:
         conditions.append({"source": source})
@@ -147,7 +132,6 @@ def _bm25_candidates(
     source: str | None,
     owners: list[str] | None,
 ) -> list[tuple[Document, float]]:
-    """Score matching chunks with BM25, optionally restricting them to one paper."""
     index = _get_bm25_index()
     query_terms = set(_tokenize(query))
     candidate_ids = {
@@ -181,13 +165,11 @@ def _bm25_candidates(
         if score > 0:
             scores.append((document_id, score))
 
-    # Stable document ordering makes ties deterministic between requests.
     scores.sort(key=lambda item: (-item[1], item[0]))
     return [(index.documents[doc_id], score) for doc_id, score in scores[:limit]]
 
 
 def _rerank(question: str, candidates: list[RetrievalMatch]) -> None:
-    """Apply a neural relevance model to the small fused candidate set in batches."""
     if not candidates:
         return
     _get_cross_encoder()
@@ -196,10 +178,7 @@ def _rerank(question: str, candidates: list[RetrievalMatch]) -> None:
         for match, score in zip(candidates, scores):
             match.rerank_score = score
     except Exception as exc:
-        raise RerankerUnavailableError(
-            "The cross-encoder model loaded but could not score the retrieved passages. "
-            "Check the backend terminal, model cache, and configured device."
-        ) from exc
+        raise RerankerUnavailableError("The reranker couldn't score the retrieved passages.") from exc
 
 
 def hybrid_search(
@@ -210,15 +189,11 @@ def hybrid_search(
     rerank: bool = True,
     source: str | None = None,
 ) -> list[RetrievalMatch]:
-    """Retrieve with BM25/vector, fuse ranks, optionally rerank, and return final chunks."""
-    # The candidate pool is bounded to keep the cross-encoder's CPU work predictable.
     candidate_limit = max(top_k, candidate_k)
-    # Public demo: only the shared papers plus this visitor's own uploads are searchable.
     owners = visible_owners()
     metadata_filter = _metadata_filter(source, owners)
     matches_by_key: dict[tuple[str, int, int, str], RetrievalMatch] = {}
 
-    # Chroma may reject a nearest-neighbor query against a brand-new empty collection.
     if retrieval_mode in {"vector", "hybrid"} and not get_metadata_store().get(limit=1).get("ids"):
         return []
 
@@ -248,7 +223,6 @@ def hybrid_search(
     elif retrieval_mode == "bm25":
         candidates.sort(key=lambda match: match.bm25_score or 0.0, reverse=True)
     else:
-        # RRF combines rank positions rather than comparing incompatible score scales.
         for match in candidates:
             score = 0.0
             if match.vector_rank is not None:
@@ -260,7 +234,6 @@ def hybrid_search(
 
     if rerank:
         _rerank(question, candidates)
-        # Stable fusion order breaks equal neural scores without discarding provenance.
         candidates.sort(
             key=lambda match: (
                 -(match.rerank_score if match.rerank_score is not None else -math.inf),
@@ -279,7 +252,6 @@ def search_chunks_by_source(
     retrieval_mode: RetrievalMode = "hybrid",
     rerank: bool = True,
 ) -> dict[str, list[RetrievalMatch]]:
-    """Run the same hybrid pipeline per paper so every selected source is represented."""
     return {
         filename: hybrid_search(
             question=question,

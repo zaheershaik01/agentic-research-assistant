@@ -1,9 +1,5 @@
 import { useId } from "react";
 
-/**
- * The "research constellation" mark: three linked evidence nodes form an A,
- * and the ring on the crossbar is the agent's point of focus.
- */
 export default function Logo({ size = 28, className = "" }) {
   const gradient = useId();
   return (

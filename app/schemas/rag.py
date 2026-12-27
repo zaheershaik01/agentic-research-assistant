@@ -1,5 +1,3 @@
-"""Request and response shapes for the retrieval-augmented QA endpoints."""
-
 from pydantic import BaseModel, Field
 from typing import Literal
 
@@ -47,8 +45,6 @@ class RAGAnswer(BaseModel):
 
 
 class RAGSearchResponse(BaseModel):
-    """Retrieved evidence for inspection without making an LLM request."""
-
     question: str
     results: list[Citation]
     retrieval_mode: Literal["hybrid", "vector", "bm25"]

@@ -1,6 +1,3 @@
-# Start Fieldnote: builds the React UI if needed, then serves UI + API from FastAPI.
-# Usage:  .\start.ps1          -> http://127.0.0.1:8000
-#         .\start.ps1 -Dev     -> FastAPI on :8000 plus Vite hot reload on http://localhost:5173
 param([switch]$Dev)
 
 $ErrorActionPreference = "Stop"

@@ -1,4 +1,3 @@
-// All model and document work happens in FastAPI; this module only moves JSON and files.
 const BASE = (import.meta.env.VITE_API_BASE || "").replace(/\/$/, "");
 
 export const RETRIEVAL_MODES = [
@@ -12,10 +11,6 @@ export const modeLabel = (value) =>
 
 export class ApiError extends Error {}
 
-/**
- * A random, anonymous ID for this browser. On the public site the server uses it to keep
- * each visitor's uploaded papers private to them.
- */
 const VISITOR_ID = (() => {
   const make = () =>
     globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
@@ -30,7 +25,6 @@ const VISITOR_ID = (() => {
   }
 })();
 
-/** Call the backend and turn network/API failures into readable messages. */
 export async function apiRequest(path, { method = "GET", json, formData, signal } = {}) {
   const init = { method, signal, headers: { "X-Visitor-Id": VISITOR_ID } };
   if (json !== undefined) {
@@ -51,12 +45,9 @@ export async function apiRequest(path, { method = "GET", json, formData, signal 
   let payload = null;
   try {
     payload = await response.json();
-  } catch {
-    // Handled below with a generic message.
-  }
+  } catch {}
 
   if (!response.ok) {
-    // Server-side failures can mention models, providers, or storage; users get a plain message instead.
     if (response.status >= 500) throw new ApiError(SERVER_ERROR);
     throw new ApiError(formatDetail(payload?.detail));
   }
@@ -71,7 +62,6 @@ const SERVER_ERROR = "Something went wrong while processing your request. Please
 function formatDetail(detail) {
   if (!detail) return "That request couldn’t be completed. Please check your input and try again.";
   if (typeof detail === "string") return detail;
-  // FastAPI validation errors arrive as a list of {loc, msg} objects.
   if (Array.isArray(detail)) return detail.map((item) => item.msg ?? String(item)).join("; ");
   return JSON.stringify(detail);
 }

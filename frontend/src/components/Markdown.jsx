@@ -7,16 +7,13 @@ import "katex/dist/katex.min.css";
 import { BookOpen, Globe } from "lucide-react";
 import { focusEvidence } from "./Evidence.jsx";
 
-// [paper.pdf, p. 4] from RAG/compare answers, and [S1] / [S1, S2] from agent answers.
 const PDF_CITE = /\[([^\[\]\n]+?),\s*pp?\.\s*(\d+)(?:\s*[-–]\s*\d+)?\](?!\()/g;
 const SOURCE_CITE = /\[(S\d+(?:\s*,\s*S\d+)*)\](?!\()/g;
 
 const encode = (value) => encodeURIComponent(value).replace(/\(/g, "%28").replace(/\)/g, "%29");
 
-/** Rewrite citations as internal links so the renderer can turn them into chips. */
 function linkCitations(text) {
   return text
-    // Some models cite with lenticular brackets (【paper.pdf, p. 3】); treat them like [ ].
     .replace(/【([^【】\n]+)】/g, "[$1]")
     .replace(PDF_CITE, (_, file, page) => `[${file.trim()} · p. ${page}](#cite-pdf:${page}:${encode(file.trim())})`)
     .replace(SOURCE_CITE, (_, ids) =>
@@ -27,10 +24,6 @@ function linkCitations(text) {
     );
 }
 
-/**
- * Models often write LaTeX as \( … \) and \[ … \]; remark-math expects $$ delimiters.
- * Code fences and inline code are left untouched.
- */
 function normalizeMath(text) {
   return text
     .split(/(```[\s\S]*?```|`[^`\n]*`)/g)
@@ -44,10 +37,6 @@ function normalizeMath(text) {
     .join("");
 }
 
-/**
- * Render model output as GitHub-flavored markdown with math. When `scope` is given,
- * citations become chips that scroll to the matching evidence card.
- */
 export default function Markdown({ children, scope, passages = [], sources = [] }) {
   const text = useMemo(() => {
     const withMath = normalizeMath(children || "");

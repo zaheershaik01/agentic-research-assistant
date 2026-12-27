@@ -1,21 +1,16 @@
-# Secrets and local configuration
 .env
 .env.*
 !.env.example
 
-# Local environments, caches, and model downloads
 .venv/
 .cache/
 __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# Local private library (the public demo library lives in deploy/demo_library)
 data/
 
-# Frontend dependencies and build output
 node_modules/
 frontend/dist/
 
-# Editor settings
 .vscode/

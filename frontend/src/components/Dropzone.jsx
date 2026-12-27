@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 const formatSize = (bytes) =>
   bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
 
-/** Drag-and-drop PDF picker that mirrors the backend's size and type limits. */
 export default function Dropzone({ files, onChange, multiple = false, maxFiles = 10, maxMb = 25 }) {
   const maxBytes = maxMb * 1024 * 1024;
   const input = useRef(null);
@@ -20,7 +19,6 @@ export default function Dropzone({ files, onChange, multiple = false, maxFiles =
     if (pdfs.length < all.length) messages.push("Only PDF files are accepted.");
     if (oversized.length) messages.push(`${oversized.map((f) => f.name).join(", ")} exceed ${maxMb} MB.`);
 
-    // The backend identifies papers by filename, so a re-added name replaces the earlier pick.
     let next = multiple ? [...files] : [];
     for (const file of valid) {
       next = next.filter((existing) => existing.name.toLowerCase() !== file.name.toLowerCase());
@@ -57,7 +55,6 @@ export default function Dropzone({ files, onChange, multiple = false, maxFiles =
         <div className="dropzone-icon">
           <UploadCloud size={28} />
         </div>
-        {/* Touch devices cannot drag files, so they get a tap-oriented prompt. */}
         <strong className="pointer-fine">{multiple ? "Drop research PDFs here" : "Drop a PDF here"}</strong>
         <strong className="pointer-coarse">{multiple ? "Tap to choose PDFs" : "Tap to choose a PDF"}</strong>
         <span>

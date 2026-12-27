@@ -1,13 +1,9 @@
-"""Request and response models for bounded research-agent runs."""
-
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
 
 class AgentRunRequest(BaseModel):
-    """Settings for one agent run; tool access is explicitly limited by the user."""
-
     goal: str = Field(min_length=8, max_length=4000)
     use_knowledge_base: bool = True
     use_web_search: bool = True
@@ -18,15 +14,12 @@ class AgentRunRequest(BaseModel):
 
     @model_validator(mode="after")
     def require_a_tool(self) -> "AgentRunRequest":
-        """Require an enabled source so the agent can gather evidence."""
         if not self.use_knowledge_base and not self.use_web_search:
             raise ValueError("Enable local paper search, web search, or both.")
         return self
 
 
 class AgentToolEvent(BaseModel):
-    """A visible record of one attempted function call and its output."""
-
     name: str
     arguments: dict[str, Any]
     output: str
@@ -35,8 +28,6 @@ class AgentToolEvent(BaseModel):
 
 
 class AgentSource(BaseModel):
-    """A source returned by an agent tool and used to validate citation IDs."""
-
     id: str
     source_type: Literal["uploaded_papers", "web"]
     title: str
@@ -48,8 +39,6 @@ class AgentSource(BaseModel):
 
 
 class AgentRunResponse(BaseModel):
-    """Visible plan, answer, citation check, source map, and tool trace."""
-
     plan: list[str]
     answer: str
     tool_events: list[AgentToolEvent]

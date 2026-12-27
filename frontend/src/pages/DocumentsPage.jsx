@@ -12,7 +12,7 @@ import {
   WandSparkles,
 } from "lucide-react";
 import { apiRequest } from "../api.js";
-import { useRequest } from "../hooks.js";
+import { plural, useRequest } from "../hooks.js";
 import Dropzone from "../components/Dropzone.jsx";
 import Markdown from "../components/LazyMarkdown.jsx";
 import EvidenceList, { RetrievalMeta } from "../components/Evidence.jsx";
@@ -131,11 +131,11 @@ function IngestPanel({ library, limits }) {
       )}
       {ingest && (
         <Alert tone="success">
-          Added {ingest.files.length} paper(s) · {ingest.total_chunks} passages
+          Added {plural(ingest.files.length, "paper")} · {plural(ingest.total_chunks, "passage")}
           <ul className="inline-list">
             {ingest.files.map((item) => (
               <li key={item.filename}>
-                <strong>{item.filename}</strong> · {item.pages} pages · {item.chunks} passages
+                <strong>{item.filename}</strong> · {plural(item.pages, "page")} · {plural(item.chunks, "passage")}
               </li>
             ))}
           </ul>
@@ -261,7 +261,7 @@ function LibraryPanel({ library }) {
             <div className="paper-text">
               <strong title={paper.filename}>{paper.filename}</strong>
               <small>
-                {paper.pages} pages · {paper.chunks} passages
+                {plural(paper.pages, "page")} · {plural(paper.chunks, "passage")}
               </small>
             </div>
             {paper.mine && <span className="tag tag-on">Yours</span>}
@@ -275,7 +275,6 @@ function LibraryPanel({ library }) {
 export default function DocumentsPage({ library, task, onTaskChange: setTask, config }) {
   const readOnly = Boolean(config.read_only_library);
   const limits = { max_upload_mb: 25, max_upload_files: 10, ...config };
-  // A read-only deployment serves a curated library, so the upload task is hidden.
   const tasks = readOnly ? TASKS.filter((option) => option.value !== "ingest") : TASKS;
   const activeTask = readOnly && task === "ingest" ? "summarize" : task;
   return (

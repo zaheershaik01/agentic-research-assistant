@@ -9,7 +9,6 @@ export const defaultRetrieval = (topK = 5) => ({
   rerank: true,
 });
 
-/** Shared hybrid-search and reranking controls. */
 export default function RetrievalSettings({ value, onChange, topKMax = 12, topKLabel = "Evidence passages" }) {
   const set = (key) => (next) => onChange({ ...value, [key]: next });
   return (

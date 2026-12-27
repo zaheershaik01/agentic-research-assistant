@@ -1,6 +1,3 @@
-/* ============================================================
-   Fieldnote design system — dark by default, light on request
-   ============================================================ */
 :root {
   color-scheme: dark;
   --bg: #0a0b14;
@@ -127,7 +124,6 @@ pre,
   font-size: 12.5px;
 }
 
-/* ---------- Background aurora ---------- */
 .aurora {
   position: fixed;
   inset: 0;
@@ -178,7 +174,6 @@ pre,
   }
 }
 
-/* ---------- Layout ---------- */
 .app {
   position: relative;
   display: grid;
@@ -548,7 +543,6 @@ pre,
   margin-top: 0;
 }
 
-/* ---------- Cards ---------- */
 .card {
   position: relative;
   padding: 22px;
@@ -619,7 +613,6 @@ pre,
   animation: fade-up 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
-/* ---------- Buttons ---------- */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -740,7 +733,6 @@ pre,
   }
 }
 
-/* ---------- Form controls ---------- */
 .field-label {
   display: block;
   margin-bottom: 8px;
@@ -1079,10 +1071,10 @@ pre,
   color: var(--accent-text);
 }
 
-/* ---------- Badges, tags ---------- */
 .badge {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   padding: 2px 9px;
   border-radius: 999px;
   background: var(--surface-2);
@@ -1152,7 +1144,6 @@ pre,
   font-weight: 700;
 }
 
-/* ---------- Alerts & progress ---------- */
 .alert {
   display: flex;
   align-items: flex-start;
@@ -1317,7 +1308,6 @@ pre,
   font-size: 13.5px;
 }
 
-/* ---------- Dropzone & files ---------- */
 .dropzone {
   display: flex;
   flex-direction: column;
@@ -1401,7 +1391,6 @@ pre,
   color: var(--text-2);
 }
 
-/* ---------- Library ---------- */
 .library-panel {
   position: sticky;
   top: 24px;
@@ -1505,7 +1494,6 @@ pre,
   background: var(--gradient);
 }
 
-/* ---------- Evidence & sources ---------- */
 .evidence {
   padding-top: 16px;
   border-top: 1px solid var(--border);
@@ -1630,7 +1618,6 @@ pre,
   }
 }
 
-/* ---------- Markdown prose ---------- */
 .prose {
   color: var(--text);
   font-size: 15px;
@@ -1744,7 +1731,6 @@ pre,
   font-size: 14px;
 }
 
-/* Narrow screens scroll the table sideways instead of breaking words mid-letter. */
 .prose th,
 .prose td {
   min-width: 7.5rem;
@@ -1818,7 +1804,6 @@ pre,
   cursor: help;
 }
 
-/* ---------- Ask: home screen ---------- */
 .chat-page {
   display: flex;
   flex-direction: column;
@@ -1920,7 +1905,6 @@ pre,
   color: var(--text);
 }
 
-/* ---------- Ask: conversation ---------- */
 .chat-thread {
   flex: 1;
   display: flex;
@@ -1967,7 +1951,6 @@ pre,
   white-space: pre-wrap;
 }
 
-/* User turns sit in a soft bubble; answers read as a clean document, no bubble. */
 .message-user .bubble {
   max-width: min(78%, 620px);
   padding: 11px 16px;
@@ -2092,7 +2075,6 @@ pre,
   color: var(--bg);
 }
 
-/* ---------- Agent ---------- */
 .agent-results {
   display: flex;
   flex-direction: column;
@@ -2218,8 +2200,6 @@ pre,
   margin: 2px 0 0;
 }
 
-
-/* ---------- Device helpers ---------- */
 .pointer-coarse {
   display: none;
 }
@@ -2234,7 +2214,6 @@ pre,
   }
 }
 
-/* ---------- Responsive: large screens ---------- */
 @media (min-width: 1800px) {
   .page,
   .offline-banner {
@@ -2242,7 +2221,6 @@ pre,
   }
 }
 
-/* ---------- Responsive: small laptops & tablets in landscape ---------- */
 @media (max-width: 1200px) {
   .split,
   .split.even {
@@ -2264,9 +2242,8 @@ pre,
   }
 }
 
-/* ---------- Responsive: tablets in portrait & phones in landscape — one-row top bar ---------- */
 @media (max-width: 860px) {
-  /* Without explicit rows, short pages stretch the top bar to fill the screen height. */
+
   .app {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -2296,7 +2273,6 @@ pre,
     font-size: 16px;
   }
 
-  /* Recents and the big New chat button live in the desktop sidebar only. */
   .new-chat,
   .recents,
   .library-card,
@@ -2322,7 +2298,6 @@ pre,
     min-width: 0;
   }
 
-  /* Icon-over-label tabs keep the bar on one row. */
   .nav-item {
     flex-direction: column;
     gap: 2px;
@@ -2368,7 +2343,6 @@ pre,
   }
 }
 
-/* Phones in landscape have little height: let the top bar scroll away. */
 @media (max-width: 960px) and (max-height: 500px) {
   .sidebar {
     position: relative;
@@ -2391,9 +2365,8 @@ pre,
   }
 }
 
-/* ---------- Responsive: phones & small tablets in portrait — bottom tab bar ---------- */
 @media (max-width: 760px) {
-  /* A backdrop-filter would make the header the containing block for the fixed tab bar. */
+
   .sidebar {
     backdrop-filter: none;
     background: var(--bg-elevated);
@@ -2607,9 +2580,8 @@ pre,
   }
 }
 
-/* ---------- Touch devices: bigger targets, no iOS zoom, no sticky hover ---------- */
 @media (pointer: coarse) {
-  /* iOS Safari zooms into any field with text under 16px. */
+
   .input,
   .composer textarea {
     font-size: 16px;
@@ -2680,12 +2652,10 @@ pre,
   }
 }
 
-/* ---------- Math (KaTeX) ---------- */
 .prose .katex {
   font-size: 1.05em;
 }
 
-/* Wide display formulas scroll inside the answer instead of widening the page. */
 .prose .katex-display {
   margin: 1em 0;
   padding: 4px 0;

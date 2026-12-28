@@ -1,6 +1,8 @@
 # Agentic Research Assistant
 
-Agentic Research Assistant is one research workspace for LLM Q&A, PDF reading and summaries, hybrid retrieval, cited paper comparisons, and a LangGraph research agent.
+Agentic Research Assistant is one research workspace for LLM Q&A, PDF reading and summaries, hybrid retrieval, cited paper comparisons, and a LangGraph research agent. Every section keeps the conversation, so follow-up questions build on earlier answers.
+
+**Live demo:** https://agentic-research-assistant-t1yl.onrender.com
 
 ## RAG workflow
 
@@ -273,16 +275,16 @@ For Stage 6, `/api/v1/agent/run` first asks the language model for a short plan.
 
 ## Deploy for free (Render)
 
-The app ships as one Docker container that fits Render's free plan (512 MB RAM; the app peaks around 300 MB). The React UI and the API share one URL: `https://agentic-research-assistant.onrender.com`.
+The app ships as one Docker container that fits Render's free plan (512 MB RAM; the app peaks around 300 MB). The React UI and the API share one URL: `https://agentic-research-assistant-t1yl.onrender.com`.
 
 1. Push this repository to GitHub. `.gitignore` keeps `.env`, `.venv/`, model caches, and the local `data/` library out of it.
 2. On https://render.com (sign in with GitHub, no card needed), choose **New → Blueprint** and select the repository. `render.yaml` defines a free Docker web service.
 3. When prompted, paste `GROQ_API_KEY` and `GEMINI_API_KEY`. Render stores them as private environment variables. The first build takes about 5–10 minutes.
-4. Keep it awake: Render's free plan sleeps after 15 minutes without traffic. Add a free HTTP monitor at https://uptimerobot.com for `https://agentic-research-assistant.onrender.com/health` with a 5-minute interval.
+4. Keep it awake: Render's free plan sleeps after 15 minutes without traffic. Add a free HTTP monitor at https://uptimerobot.com for `https://agentic-research-assistant-t1yl.onrender.com/health` with a 5-minute interval.
 
 Every push to GitHub redeploys automatically. To change the public library, edit `deploy/demo_papers.txt`, run `python deploy/build_demo_library.py deploy/demo_library`, and push.
 
-The container runs with `PUBLIC_DEMO=true`: API docs are hidden, each visitor is rate-limited, uploads are private to the visitor who added them and are removed after 24 hours (Render's free disk is also reset on restarts), scanned-page OCR is off to save memory, and the local models are preloaded at startup.
+The container runs with `PUBLIC_DEMO=true`: API docs are hidden, each visitor is rate-limited, uploads are private to the visitor who added them and are removed after 24 hours (Render's free disk is also reset on restarts), scanned-page OCR is off to save memory, and the local models are preloaded at startup. Responses carry a strict Content Security Policy and other security headers, rate limiting uses Cloudflare's client IP, request sizes are capped, and model and provider details are not exposed to visitors.
 
 ## Current limits
 
@@ -295,4 +297,5 @@ Only pages without a useful text layer require OCR. OCR runs on the local CPU, s
 3. **Complete:** Multi-paper comparisons, method/result analysis, limitations, and cited research gaps.
 4. **Complete:** BM25, vector and hybrid retrieval, RRF fusion, cross-encoder reranking, and retrieval preview.
 5. **Complete:** Bounded LangGraph planning and tools, local RAG and public web search.
-6. **Later:** Evaluation, security review, and deployment.
+6. **Complete:** Conversation memory across all sections, security hardening, and free public deployment on Render.
+7. **Next:** Automated answer-quality evaluation.
